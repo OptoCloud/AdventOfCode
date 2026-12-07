@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 
 namespace Y2026;
 
@@ -150,84 +150,69 @@ public sealed class Day3 : IPuzzle
         ..#.........#.....##................................#.............#..............#.....#..........#...#..................#........###........
         #..........................................#...............#..............................#...................#...............#..............
         """;
-
-    private static bool[,] GetInputMap(string input)
+    
+    private static int GetSize(string[] lines)
     {
-        string[] lines = input.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (lines.Length == 0) throw new Exception("Empty map");
         
         int height = lines.Length;
-        int width = lines[0].Length;
-        if (lines.Any(line => line.Length != width)) throw new Exception("Invalid map");
+        if (lines.Any(line => line.Length != height)) throw new Exception("Non-square map");
         
-        bool[,] map = new bool[width, height];
-
-        int y = 0, x = 0;
-        foreach (string line in lines)
-        {
-            foreach (char c in line)
-            {
-                map[x, y] = c == '#';
-
-                x++;
-            }
-
-            x = 0;
-            y++;
-        }
-        
-        return map;
+        return height;
     }
 
-    private static int CountSquares(bool[,] map, bool countRotated)
+    private static int CountSquares(string[] lines, bool countRotated)
     {
+        int mapsize = GetSize(lines);
         int count = 0;
-        
-        int width = map.GetLength(0);
-        int height = map.GetLength(1);
 
-        for (int x = 0; x < width; x++)
+        for (int y = 0; y < mapsize; y++)
         {
-            for (int y = 0; y < height; y++)
+            ReadOnlySpan<char> line = lines[y];
+
+            for (int x = 0; x < line.Length; x++)
             {
-                int spaceX = width - x;
-                int spaceY = height - y;
-                int space = int.Min(spaceX, spaceY);
+                if (line[x] != '#') continue;
 
-                int size = 0;
-                while (++size < space)
+                // Find square EZ
+                for (int x2 = x + 1; x2 < line.Length; x2++)
                 {
-                    // Ez check: Could be the start of a square
-                    if (map[x, y])
-                    {
-                        if (map[x, y + size] && map[x + size, y] && map[x + size, y + size])
-                        {
-                            count++;
-                        }
-                    }
-                    
-                    // THIS IS HORRIBLE
-                    if (countRotated && size > 1)
-                    {
-                        (int x, int y) bl = (x,y);
-                        (int x, int y) tl = (x,y+size);
-                        (int x, int y) br = (x+size,y);
-                        (int x, int y) tr = (x+size,y+size);
-                        int possibleRotations = size - 1;
+                    if (line[x2] != '#') continue;
 
-                        int rotation = 0;
-                        while (++rotation < possibleRotations)
-                        {
-                            var cbl = (x: bl.x + rotation, y: bl.y);
-                            var ctl = (x: tl.x, y: tl.y - rotation);
-                            var cbr = (x: br.x, y: br.y + rotation);
-                            var ctr = (x: tr.x - rotation, y: tr.y);
-                            
-                            if (map[cbl.x, cbl.y] && map[ctl.x, ctl.y] && map[cbr.x, cbr.y] && map[ctr.x, ctr.y])
-                            {
-                                count++;
-                            }
-                        }
+                    int upperPos = y + (x2 - x);
+                    
+                    // Square is too big for map in this position, further looping will just look for bigger square, go to next position
+                    if (upperPos >= mapsize) break;
+
+                    ReadOnlySpan<char> lineUpper = lines[upperPos];
+                    
+                    // Check for upper 2 corners of square
+                    if (lineUpper[x] != '#' || lineUpper[x2] != '#') continue;
+
+                    count++;
+                }
+                
+                if (!countRotated) continue;
+                
+                // THIS IS HORRIBLE
+                for (int shift = 1; shift <= x; shift++)
+                {
+                    // Backtracked x column position for rotation
+                    int lx = x - shift;
+                    int ry = y + shift;
+    
+                    // Space here only depends on avail right and up since right and down is locked.
+                    int space = int.Min(mapsize - lx, mapsize - y);
+
+                    for (int size = shift + 1; size < space; size++)
+                    {
+                        int ty = y + size;
+                        int ly = ty - shift;
+                        int rx = lx + size;
+                        int tx = rx - shift;
+                        if (lines[ly][lx] != '#' || lines[ry][rx] != '#' || lines[ty][tx] != '#') continue;
+        
+                        count++;
                     }
                 }
             }
@@ -238,12 +223,12 @@ public sealed class Day3 : IPuzzle
     
     public void Solve()
     {
-        var map = GetInputMap(_input);
+        var lines = _input.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         
-        int nSquares = CountSquares(map, false);
+        int nSquares = CountSquares(lines, false);
         Console.WriteLine($"Answer 1: {nSquares}");
 
-        int nSquaresInclRotated = CountSquares(map, true);
+        int nSquaresInclRotated = CountSquares(lines, true);
         Console.WriteLine($"Answer 2: {nSquaresInclRotated}");
     }
 }
