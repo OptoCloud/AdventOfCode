@@ -238,17 +238,7 @@ public sealed class Day3 : IPuzzle
     
     public void Solve()
     {
-        var map = GetInputMap(
-            """
-            ..#....
-            ....#..
-            .#....#
-            ...#...
-            #....#.
-            ..#....
-            ....#..
-            """
-        );
+        var map = GetInputMap(_input);
         
         int nSquares = CountSquares(map, false);
         Console.WriteLine($"Answer 1: {nSquares}");
